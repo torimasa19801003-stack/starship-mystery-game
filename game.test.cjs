@@ -36,6 +36,7 @@ function game() {
 
 test("人数を4〜10人に設定でき、全員が有効な位置に出現する", () => {
   const {run, element} = game();
+  assert.equal(run("playerCount"), 10);
   for (let i = 0; i < 10; i++) element("plusPlayers").onclick();
   assert.equal(run("playerCount"), 10);
   run("setupGame()");

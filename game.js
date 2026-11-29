@@ -21,7 +21,7 @@ const stations = [
   {x: 790, y: 500, w: 82, h: 65, label:"データ"}
 ];
 
-let playerCount = 8;
+let playerCount = 10;
 let players = [];
 let active = 0;
 let gameStarted = false;
