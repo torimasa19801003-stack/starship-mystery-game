@@ -49,7 +49,7 @@ test("人数を4〜10人に設定でき、全員が有効な位置に出現す�
 test("通信を含む全端末に各開始位置から通行可能", () => {
   const {run} = game();
   run("playerCount = 10; setupGame()");
-  assert.equal(run(`players.every(p => tasks.every(t => {
+  assert.equal(run(`players.every(p => stations.every(t => {
     const path = findPath(p, t.x + t.w / 2, t.y + t.h / 2);
     return path.length > 0 && path.every(point => canMove(p, point.x, point.y));
   }))`), true);
@@ -59,10 +59,39 @@ test("通信を含む全端末に各開始位置から通行可能", () => {
 test("AIが通信室まで移動してタスクを完了できる", () => {
   const {run} = game();
   run(`setupGame();
-    players.forEach((p, i) => { p.role = "crew"; p.alive = i < 2; });
+    players.forEach((p, i) => { p.role = i === 2 ? "intruder" : "crew"; p.alive = i === 0 || i === 2 || i === 5 || i === 6; });
+    resetTasks();
     Math.random = () => 0;
-    for (let i = 0; i < 1500 && !tasks[0].done; i++) updateAI();`);
-  assert.equal(run("tasks[0].done"), true);
+    for (let i = 0; i < 1500 && !tasks.find(t => t.ownerId === 5 && t.stationId === 0).done; i++) updateAI();`);
+  assert.equal(run("tasks.find(t => t.ownerId === 5 && t.stationId === 0).done"), true);
+});
+
+test("乗組員ごとに10個のタスクを割り当て、それぞれ独立して完了する", () => {
+  const {run, element} = game();
+  run(`setupGame();
+    players.forEach((p, i) => { p.role = i === 2 ? "intruder" : "crew"; });
+    resetTasks(); updateUI(); document.getElementById("roleCard").classList.remove("visible");`);
+  assert.equal(run("players.filter(p => p.role === 'crew').every(p => tasks.filter(t => t.ownerId === p.id).length === 10)"), true);
+  assert.equal(run("tasks.filter(t => t.ownerId === 2).length"), 0);
+  assert.equal(element("personalTaskCount").textContent, "0 / 10");
+  run("players[0].x = 136; players[0].y = 127; interact()");
+  assert.equal(element("personalTaskCount").textContent, "1 / 10");
+  assert.equal(run("tasks.filter(t => t.ownerId !== 0 && t.done).length"), 0);
+  run("interact(); interact()");
+  assert.equal(element("personalTaskCount").textContent, "2 / 10");
+});
+
+test("全員のタスク達成が勝利条件で、退場した乗組員は対象外", () => {
+  const {run, element} = game();
+  run(`setupGame();
+    players.forEach((p, i) => { p.role = i === 2 ? "intruder" : "crew"; p.alive = i < 4; });
+    resetTasks(); tasks.filter(t => t.ownerId === 0).forEach(t => t.done = true); updateTaskUI();`);
+  assert.equal(element("taskCount").textContent, "10 / 30");
+  assert.equal(run("checkWin()"), false);
+  run("players[3].alive = false; tasks.filter(t => t.ownerId === 1).forEach(t => t.done = true); updateTaskUI()");
+  assert.equal(element("taskCount").textContent, "20 / 20");
+  assert.equal(run("checkWin()"), true);
+  assert.equal(element("gameOverTitle").textContent, "乗組員勝利");
 });
 
 test("プレイヤーとAIのキルには15秒のクールタイムが適用される", () => {

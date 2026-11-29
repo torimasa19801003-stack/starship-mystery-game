@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d");
 const colors = ["#50c9ce", "#ffc857", "#ff7a90", "#9b79ff", "#70d49b", "#ff9f43", "#f06d4d", "#6898e8", "#ca78a4", "#e7e1d1"];
 const names = ["エル", "ノア", "ミナ", "レン", "ユウ", "サキ", "カイ", "アオ", "モモ", "ハク"];
 const KILL_COOLDOWN = 15;
+const TASKS_PER_CREW = 10;
 const walls = [
   {x: 0, y: 0, w: 960, h: 34}, {x: 0, y: 606, w: 960, h: 34},
   {x: 0, y: 0, w: 34, h: 640}, {x: 926, y: 0, w: 34, h: 640},
@@ -35,12 +36,15 @@ let aiUpdateTick = 0;
 const $ = id => document.getElementById(id);
 
 function resetTasks() {
-  tasks = stations.map((s, i) => ({...s, done:false, id:i}));
-  updateTaskUI();
+  tasks = players.filter(p => p.role === "crew").flatMap(p =>
+    Array.from({length: TASKS_PER_CREW}, (_, i) => {
+      const stationId = (i + p.id) % stations.length;
+      return {...stations[stationId], stationId, ownerId:p.id, done:false};
+    })
+  );
 }
 
 function setupGame() {
-  resetTasks();
   players = [];
   const impostorCount = playerCount >= 6 ? 2 : 1;
   const impostors = new Set();
@@ -60,11 +64,13 @@ function setupGame() {
       alive:true, facing:1, killCooldown:KILL_COOLDOWN, path:[], pathTimer:0
     });
   }
+  resetTasks();
   active = 0;
   gameStarted = true;
   meeting = false;
   $("lobby").style.display = "none";
   $("cooldownRow").hidden = players[0].role !== "intruder";
+  $("personalTaskRow").hidden = players[0].role !== "crew";
   showRole(players[0]);
   setObjective(players[0].role === "intruder"
     ? "侵入者として乗組員を排除しよう"
@@ -80,7 +86,7 @@ function showRole(player) {
   $("roleTitle").style.color = player.role === "intruder" ? "var(--red)" : "var(--cyan)";
   $("roleText").textContent = player.role === "intruder"
     ? "乗組員を見つけて追放されないようにしよう。Eキーで近くの相手を排除できる。"
-    : "ステーションのタスクをすべて完了するか、侵入者を追放しよう。";
+    : "自分のタスクは10個。生存中の乗組員全員でタスクを完了するか、侵入者を追放しよう。";
   updateTurnBadge();
 }
 
@@ -176,7 +182,7 @@ function updateAI() {
         }
       }
     } else {
-      const undone = tasks.find(t => !t.done);
+      const undone = tasks.find(t => t.ownerId === bot.id && !t.done);
       if (undone) {
         tx = undone.x + undone.w/2;
         ty = undone.y + undone.h/2;
@@ -242,18 +248,17 @@ function interact() {
     return;
   }
 
-  let station = null;
-  tasks.forEach(t => {
-    if (!t.done && Math.abs(p.x-(t.x+t.w/2)) < t.w/2+35 &&
-        Math.abs(p.y-(t.y+t.h/2)) < t.h/2+35) station=t;
-  });
+  const station = tasks.find(t => t.ownerId === p.id && !t.done &&
+    Math.abs(p.x-(t.x+t.w/2)) < t.w/2+35 &&
+    Math.abs(p.y-(t.y+t.h/2)) < t.h/2+35);
   if (station) {
     station.done=true;
     setObjective(`${station.label}タスク完了`);
     updateTaskUI();
     checkWin();
   } else {
-    setObjective("タスク端末の近くへ移動してE");
+    setObjective(tasks.some(t => t.ownerId === p.id && !t.done)
+      ? "タスク端末の近くへ移動してE" : "自分のタスクはすべて完了");
   }
 }
 
@@ -343,10 +348,12 @@ function resolveVote() {
 function checkWin() {
   const aliveIntruders = players.filter(p=>p.alive && p.role==="intruder").length;
   const aliveCrew = players.filter(p=>p.alive && p.role==="crew").length;
-  const doneTasks = tasks.every(t=>t.done);
-  if (doneTasks) { endGame(true, "すべてのタスクを完了！"); return true; }
   if (aliveIntruders === 0) { endGame(true, "侵入者を追放した！"); return true; }
   if (aliveIntruders >= aliveCrew) { endGame(false, "侵入者が宇宙ステーションを制圧した"); return true; }
+  const remainingTasks = tasks.filter(t => players[t.ownerId].alive);
+  if (remainingTasks.length && remainingTasks.every(t => t.done)) {
+    endGame(true, "生存中の乗組員のタスクをすべて完了！"); return true;
+  }
   return false;
 }
 
@@ -363,9 +370,12 @@ function setObjective(text) {
 }
 
 function updateTaskUI() {
-  const done = tasks.filter(t=>t.done).length;
-  $("taskCount").textContent=`${done} / ${tasks.length}`;
-  $("taskProgress").style.width=`${tasks.length ? done/tasks.length*100 : 0}%`;
+  const teamTasks = tasks.filter(t => players[t.ownerId].alive);
+  const done = teamTasks.filter(t => t.done).length;
+  const personal = tasks.filter(t => t.ownerId === 0);
+  $("taskCount").textContent=`${done} / ${teamTasks.length}`;
+  $("taskProgress").style.width=`${teamTasks.length ? done/teamTasks.length*100 : 0}%`;
+  $("personalTaskCount").textContent=`${personal.filter(t => t.done).length} / ${personal.length}`;
 }
 
 function updateUI() {
@@ -408,14 +418,17 @@ function draw() {
   walls.forEach(w => ctx.fillRect(w.x,w.y,w.w,w.h));
 
   ctx.fillStyle="#f5edcf";
-  (tasks.length ? tasks : stations).forEach(s=>{
-    ctx.fillStyle=s.done ? "#79c39c" : "#f5edcf";
+  stations.forEach((s, stationId)=>{
+    const personal = tasks.filter(t => t.ownerId === 0 && t.stationId === stationId);
+    const remaining = personal.filter(t => !t.done).length;
+    const completed = personal.length > 0 && remaining === 0;
+    ctx.fillStyle=completed ? "#79c39c" : "#f5edcf";
     ctx.fillRect(s.x,s.y,s.w,s.h);
     ctx.strokeStyle="#2f3146"; ctx.lineWidth=4;
     ctx.strokeRect(s.x,s.y,s.w,s.h);
     ctx.fillStyle="#2f3146";
     ctx.textAlign="center"; ctx.font="900 13px Trebuchet MS";
-    ctx.fillText(s.done ? "完了" : s.label, s.x+s.w/2, s.y+s.h/2+5);
+    ctx.fillText(personal.length ? `${s.label} 残${remaining}` : s.label, s.x+s.w/2, s.y+s.h/2+5);
   });
 
   players.forEach(p=>{
