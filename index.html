@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星間疑心暗鬼</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <div>
+          <p>DEEP SPACE 197</p>
+          <h1>星間疑心暗鬼</h1>
+        </div>
+      </div>
+
+      <section id="lobby" class="panel lobby">
+        <h2>乗組員を選ぶ</h2>
+        <div class="count-control">
+          <button id="minusPlayers" aria-label="人数を減らす">−</button>
+          <strong id="playerCount">4</strong>
+          <span>人</span>
+          <button id="plusPlayers" aria-label="人数を増やす">＋</button>
+        </div>
+        <button id="startGame" class="primary">任務開始</button>
+      </section>
+
+      <section class="panel info">
+        <div class="status-row"><span>タスク完了</span><strong id="taskCount">0 / 0</strong></div>
+        <div class="progress"><div id="taskProgress"></div></div>
+        <div class="status-row"><span>残り人数</span><strong id="aliveCount">4</strong></div>
+        <div id="objective" class="objective">任務開始を待っています</div>
+      </section>
+
+      <section class="panel controls">
+        <h2>操作</h2>
+        <p><kbd>矢印</kbd> 移動</p>
+        <p><kbd>E</kbd> タスク / キル</p>
+        <p><kbd>R</kbd> 緊急会議</p>
+      </section>
+    </aside>
+
+    <section class="map-wrap">
+      <canvas id="game" width="960" height="640" aria-label="宇宙ステーションのマップ"></canvas>
+      <div id="turnBadge" class="turn-badge">LOBBY</div>
+      <div id="roleCard" class="role-card">
+        <p id="roleEyebrow">役職確認</p>
+        <h2 id="roleTitle">乗組員</h2>
+        <p id="roleText"></p>
+        <button id="closeRole" class="primary">確認した</button>
+      </div>
+      <div id="meeting" class="meeting hidden">
+        <p class="meeting-eyebrow">緊急会議</p>
+        <h2>誰を追放する？</h2>
+        <div id="voteGrid" class="vote-grid"></div>
+      </div>
+      <div id="gameOver" class="game-over hidden">
+        <p id="gameOverEyebrow">任務終了</p>
+        <h2 id="gameOverTitle"></h2>
+        <p id="gameOverText"></p>
+        <button id="restart" class="primary">もう一度遊ぶ</button>
+      </div>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+:root {
+  --ink: #1a1830;
+  --panel: #f4f1e8;
+  --paper: #fffdf7;
+  --orange: #ff6b35;
+  --yellow: #ffc857;
+  --cyan: #50c9ce;
+  --red: #ef4b4b;
+  --muted: #77728a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  font-family: "Trebuchet MS", "Hiragino Kaku Gothic ProN", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255,255,255,.9), transparent 20%),
+    linear-gradient(135deg, #ded8ca 0%, #aaa4c5 100%);
+}
+
+.game-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  height: 100vh;
+  padding: 18px;
+  gap: 18px;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 72px;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 5px 5px 0 var(--ink);
+  transform: rotate(-.5deg);
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: white;
+  font-size: 24px;
+  background: var(--ink);
+}
+
+.brand p, .brand h1 { margin: 0; }
+.brand p { font-size: 10px; letter-spacing: 2px; color: var(--muted); }
+.brand h1 { font-size: 20px; line-height: 1.1; }
+
+.panel {
+  border: 3px solid var(--ink);
+  background: var(--panel);
+  box-shadow: 5px 5px 0 rgba(26,24,48,.18);
+  padding: 14px;
+}
+
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.count-control {
+  display: grid;
+  grid-template-columns: 42px 48px 28px 42px;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 14px;
+  text-align: center;
+}
+
+.count-control button, .primary {
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--yellow);
+  color: var(--ink);
+  font: 900 18px "Trebuchet MS", sans-serif;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s;
+}
+
+.count-control button { height: 42px; }
+.count-control button:active, .primary:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.count-control strong { font-size: 24px; }
+.count-control span { font-size: 12px; }
+
+.primary {
+  width: 100%;
+  min-height: 44px;
+  background: var(--orange);
+  color: white;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin: 7px 0;
+}
+
+.progress {
+  height: 10px;
+  border: 2px solid var(--ink);
+  background: white;
+  margin: 8px 0 12px;
+}
+
+.progress div {
+  height: 100%;
+  width: 0%;
+  background: var(--cyan);
+  transition: width .25s;
+}
+
+.objective {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed #bbb5a5;
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 48px;
+}
+
+.controls p { margin: 8px 0; font-size: 12px; }
+kbd {
+  display: inline-block;
+  min-width: 44px;
+  padding: 3px 5px;
+  margin-right: 6px;
+  text-align: center;
+  border: 2px solid var(--ink);
+  background: white;
+  box-shadow: 2px 2px 0 #bbb5a5;
+  font: 900 11px monospace;
+}
+
+.map-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  background: #96a0a8;
+  box-shadow: 7px 7px 0 rgba(26,24,48,.22);
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.turn-badge {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 150px;
+  padding: 8px 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  box-shadow: 4px 4px 0 rgba(26,24,48,.25);
+}
+
+.role-card, .meeting, .game-over {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-1deg);
+  width: min(420px, calc(100% - 40px));
+  border: 4px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 10px 10px 0 rgba(26,24,48,.5);
+  padding: 28px;
+  text-align: center;
+}
+
+.role-card { display: none; }
+.role-card.visible { display: block; }
+.role-card h2, .meeting h2, .game-over h2 {
+  margin: 4px 0 12px;
+  font-size: 32px;
+}
+.role-card p, .game-over p { margin: 8px 0 18px; }
+.role-card .primary { width: 180px; }
+
+.meeting { width: min(620px, calc(100% - 40px)); }
+.meeting.hidden, .game-over.hidden { display: none; }
+.meeting-eyebrow, .game-over > p:first-child {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: var(--red);
+}
+
+.vote-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.vote-grid button {
+  min-height: 58px;
+  border: 3px solid var(--ink);
+  background: #eeeae0;
+  font: 900 13px "Trebuchet MS", sans-serif;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 #aaa;
+}
+.vote-grid button.selected { background: var(--yellow); }
+.vote-grid button.eliminated { opacity: .45; text-decoration: line-through; }
+
+.game-over { display: block; }
+.game-over.hidden { display: none; }
+.game-over .primary { width: 180px; }
+
+@media (max-width: 760px) {
+  body { overflow: auto; }
+  .game-shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+  .sidebar { display: grid; grid-template-columns: 1fr 1fr; }
+  .brand, .controls { display: none; }
+  .map-wrap { height: 58vh; }
+}
