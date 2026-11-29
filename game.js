@@ -1,13 +1,14 @@
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-const colors = ["#50c9ce", "#ffc857", "#ff7a90", "#9b79ff", "#70d49b", "#ff9f43"];
-const names = ["エル", "ノア", "ミナ", "レン", "ユウ", "サキ"];
+const colors = ["#50c9ce", "#ffc857", "#ff7a90", "#9b79ff", "#70d49b", "#ff9f43", "#f06d4d", "#6898e8", "#ca78a4", "#e7e1d1"];
+const names = ["エル", "ノア", "ミナ", "レン", "ユウ", "サキ", "カイ", "アオ", "モモ", "ハク"];
+const KILL_COOLDOWN = 15;
 const walls = [
   {x: 0, y: 0, w: 960, h: 34}, {x: 0, y: 606, w: 960, h: 34},
   {x: 0, y: 0, w: 34, h: 640}, {x: 926, y: 0, w: 34, h: 640},
-  {x: 210, y: 34, w: 24, h: 170}, {x: 210, y: 260, w: 24, h: 346},
-  {x: 726, y: 34, w: 24, h: 150}, {x: 726, y: 240, w: 24, h: 366},
+  {x: 210, y: 34, w: 24, h: 140}, {x: 210, y: 280, w: 24, h: 326},
+  {x: 726, y: 34, w: 24, h: 140}, {x: 726, y: 280, w: 24, h: 326},
   {x: 234, y: 205, w: 180, h: 24}, {x: 546, y: 205, w: 180, h: 24},
   {x: 234, y: 410, w: 160, h: 24}, {x: 566, y: 410, w: 160, h: 24}
 ];
@@ -20,13 +21,12 @@ const stations = [
   {x: 790, y: 500, w: 82, h: 65, label:"データ"}
 ];
 
-let playerCount = 4;
+let playerCount = 8;
 let players = [];
 let active = 0;
 let gameStarted = false;
 let meeting = false;
 let meetingVotes = null;
-let meetingVoter = 0;
 let tasks = [];
 let keys = {};
 let lastTime = 0;
@@ -49,20 +49,22 @@ function setupGame() {
   }
   const spawns = [
     {x: 370, y: 320}, {x: 590, y: 320}, {x: 370, y: 520}, {x: 590, y: 520},
-    {x: 480, y: 320}, {x: 480, y: 520}
+    {x: 480, y: 320}, {x: 480, y: 520},
+    {x: 425, y: 320}, {x: 535, y: 320}, {x: 425, y: 520}, {x: 535, y: 520}
   ];
   for (let i = 0; i < playerCount; i++) {
     players.push({
       id:i, name:names[i], color:colors[i],
       x:spawns[i].x, y:spawns[i].y, r:16,
       role:impostors.has(i) ? "intruder" : "crew",
-      alive:true, facing:1
+      alive:true, facing:1, killCooldown:KILL_COOLDOWN, path:[], pathTimer:0
     });
   }
   active = 0;
   gameStarted = true;
   meeting = false;
   $("lobby").style.display = "none";
+  $("cooldownRow").hidden = players[0].role !== "intruder";
   showRole(players[0]);
   setObjective(players[0].role === "intruder"
     ? "侵入者として乗組員を排除しよう"
@@ -97,12 +99,13 @@ function update(dt) {
   if (!gameStarted || meeting || $("roleCard").classList.contains("visible")) return;
 
   const p = players[active];
-  if (!p || !p.alive) return;
   let dx = 0, dy = 0;
-  if (keys.w || keys.arrowup) dy--;
-  if (keys.s || keys.arrowdown) dy++;
-  if (keys.a || keys.arrowleft) dx--;
-  if (keys.d || keys.arrowright) dx++;
+  if (p.alive) {
+    if (keys.w || keys.arrowup) dy--;
+    if (keys.s || keys.arrowdown) dy++;
+    if (keys.a || keys.arrowleft) dx--;
+    if (keys.d || keys.arrowright) dx++;
+  }
   if (dx && dy) { dx *= .707; dy *= .707; }
 
   const speed = 190;
@@ -112,6 +115,10 @@ function update(dt) {
   if (canMove(p, p.x, ny)) p.y = ny;
   if (dx) p.facing = dx;
 
+  players.forEach(player => {
+    player.killCooldown = Math.max(0, player.killCooldown - dt);
+  });
+  updateCooldownUI();
   aiUpdateTick += dt;
   if (aiUpdateTick >= .08) {
     aiUpdateTick = 0;
@@ -119,13 +126,39 @@ function update(dt) {
   }
 }
 
+function findPath(bot, tx, ty) {
+  const size = 20, cols = canvas.width / size, rows = canvas.height / size;
+  const startX = Math.floor(bot.x / size), startY = Math.floor(bot.y / size);
+  const goalX = Math.floor(tx / size), goalY = Math.floor(ty / size);
+  const start = startY * cols + startX, goal = goalY * cols + goalX;
+  const previous = new Int32Array(cols * rows).fill(-1);
+  const queue = [start];
+  previous[start] = start;
+  for (let head = 0; head < queue.length && previous[goal] === -1; head++) {
+    const current = queue[head], x = current % cols, y = Math.floor(current / cols);
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy, next = ny * cols + nx;
+      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || previous[next] !== -1) continue;
+      if (!canMove(bot, nx * size + size / 2, ny * size + size / 2)) continue;
+      previous[next] = current;
+      queue.push(next);
+    }
+  }
+  if (previous[goal] === -1) return [];
+  const path = [];
+  for (let current = goal; current !== start; current = previous[current]) {
+    path.push({x:(current % cols) * size + size / 2, y:Math.floor(current / cols) * size + size / 2});
+  }
+  return path.reverse();
+}
+
 function updateAI() {
   players.forEach((bot, index) => {
-    if (index === 0 || !bot.alive) return;
+    if (!gameStarted || index === 0 || !bot.alive) return;
 
     let tx, ty;
     if (bot.role === "intruder") {
-      const targets = players.filter(p => p.alive && p.id !== bot.id);
+      const targets = players.filter(p => p.alive && p.role === "crew");
       const target = targets.reduce((near, p) => {
         if (!near) return p;
         return Math.hypot(bot.x-p.x, bot.y-p.y) < Math.hypot(bot.x-near.x, bot.y-near.y) ? p : near;
@@ -133,9 +166,10 @@ function updateAI() {
       if (target) {
         tx = target.x;
         ty = target.y;
-        if (Math.hypot(bot.x-target.x, bot.y-target.y) < 38 &&
+        if (bot.killCooldown <= 0 && Math.hypot(bot.x-target.x, bot.y-target.y) < 38 &&
             Math.random() < .055) {
           target.alive = false;
+          bot.killCooldown = KILL_COOLDOWN;
           setObjective(`${target.name} が艦内で見つかった`);
           updateUI();
           checkWin();
@@ -158,23 +192,27 @@ function updateAI() {
       }
     }
     if (tx === undefined || ty === undefined) return;
-    const dx = tx - bot.x;
-    const dy = ty - bot.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance > 8) {
-      const speed = bot.role === "intruder" ? 1.15 : .72;
-      const nx = bot.x + dx/distance*speed;
-      const ny = bot.y + dy/distance*speed;
+    bot.pathTimer -= .08;
+    if (bot.pathTimer <= 0) {
+      bot.path = findPath(bot, tx, ty);
+      bot.pathTimer = .8;
+    }
+    const waypoint = bot.path[0];
+    if (waypoint) {
+      const dx = waypoint.x - bot.x, dy = waypoint.y - bot.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 1) {
+        bot.path.shift();
+        return;
+      }
+      const step = Math.min(distance, bot.role === "intruder" ? 5.2 : 4.4);
+      const nx = bot.x + dx / distance * step;
+      const ny = bot.y + dy / distance * step;
       if (canMove(bot, nx, bot.y)) bot.x = nx;
       if (canMove(bot, bot.x, ny)) bot.y = ny;
+      if (Math.hypot(waypoint.x - bot.x, waypoint.y - bot.y) < 1) bot.path.shift();
     }
   });
-}
-
-function cyclePlayer() {
-  if (gameStarted) setObjective(players[active].role === "intruder"
-    ? "侵入者として乗組員を排除しよう"
-    : "タスク端末へ移動して任務をこなそう");
 }
 
 function interact() {
@@ -183,15 +221,20 @@ function interact() {
   if (!p.alive) return;
 
   if (p.role === "intruder") {
+    if (p.killCooldown > 0) {
+      setObjective(`キルまであと ${Math.ceil(p.killCooldown)} 秒`);
+      return;
+    }
     let target = null, nearest = 48;
     players.forEach(q => {
-      if (q.alive && q.id !== p.id) {
+      if (q.alive && q.role === "crew") {
         const d = Math.hypot(p.x-q.x, p.y-q.y);
         if (d < nearest) { target=q; nearest=d; }
       }
     });
     if (target) {
       target.alive=false;
+      p.killCooldown=KILL_COOLDOWN;
       setObjective(`${target.name} を排除した`);
       updateUI();
       checkWin();
@@ -215,9 +258,8 @@ function interact() {
 }
 
 function startMeeting(reportedName="緊急ボタン") {
-  if (!gameStarted || meeting) return;
+  if (!gameStarted || meeting || $("roleCard").classList.contains("visible") || !players[0].alive) return;
   meeting = true;
-  meetingVoter = 0;
   meetingVotes = new Array(players.length).fill(null);
   const grid = $("voteGrid");
   grid.innerHTML = "";
@@ -293,8 +335,7 @@ function resolveVote() {
   $("meeting").classList.add("hidden");
   meeting=false;
   if (!checkWin()) {
-    active = players.findIndex(p=>p.alive);
-    showRole(players[active]);
+    if (!players[0].alive) setObjective("あなたは退場しました。AIの戦いを見守ろう");
     updateUI();
   }
 }
@@ -331,6 +372,14 @@ function updateUI() {
   $("aliveCount").textContent=players.filter(p=>p.alive).length;
   updateTaskUI();
   updateTurnBadge();
+  updateCooldownUI();
+}
+
+function updateCooldownUI() {
+  if (players[0]?.role === "intruder") {
+    $("killCooldown").textContent = players[0].killCooldown > 0
+      ? `${Math.ceil(players[0].killCooldown)} 秒` : "準備完了";
+  }
 }
 
 function updateTurnBadge() {
@@ -359,7 +408,7 @@ function draw() {
   walls.forEach(w => ctx.fillRect(w.x,w.y,w.w,w.h));
 
   ctx.fillStyle="#f5edcf";
-  stations.forEach(s=>{
+  (tasks.length ? tasks : stations).forEach(s=>{
     ctx.fillStyle=s.done ? "#79c39c" : "#f5edcf";
     ctx.fillRect(s.x,s.y,s.w,s.h);
     ctx.strokeStyle="#2f3146"; ctx.lineWidth=4;
@@ -400,8 +449,8 @@ function loop(time) {
   requestAnimationFrame(loop);
 }
 
-$("minusPlayers").onclick=()=>{ if(playerCount<=4)return; playerCount--; $("playerCount").textContent=playerCount; };
-$("plusPlayers").onclick=()=>{ if(playerCount>=6)return; playerCount++; $("playerCount").textContent=playerCount; };
+$("minusPlayers").onclick=()=>{ if(playerCount<=4)return; playerCount--; $("playerCount").textContent=playerCount; $("aliveCount").textContent=playerCount; };
+$("plusPlayers").onclick=()=>{ if(playerCount>=10)return; playerCount++; $("playerCount").textContent=playerCount; $("aliveCount").textContent=playerCount; };
 $("startGame").onclick=setupGame;
 $("closeRole").onclick=()=>{ $("roleCard").classList.remove("visible"); updateTurnBadge(); };
 $("restart").onclick=()=>location.reload();
@@ -409,7 +458,7 @@ $("restart").onclick=()=>location.reload();
 window.addEventListener("keydown",e=>{
   const key=e.key.toLowerCase();
   keys[key]=true;
-  if (key==="tab") { e.preventDefault(); cyclePlayer(); }
+  if (key.startsWith("arrow")) e.preventDefault();
   if (key==="e") interact();
   if (key==="r") startMeeting("緊急会議");
 });

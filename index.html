@@ -21,7 +21,7 @@
         <h2>乗組員を選ぶ</h2>
         <div class="count-control">
           <button id="minusPlayers" aria-label="人数を減らす">−</button>
-          <strong id="playerCount">4</strong>
+          <strong id="playerCount">8</strong>
           <span>人</span>
           <button id="plusPlayers" aria-label="人数を増やす">＋</button>
         </div>
@@ -31,7 +31,8 @@
       <section class="panel info">
         <div class="status-row"><span>タスク完了</span><strong id="taskCount">0 / 0</strong></div>
         <div class="progress"><div id="taskProgress"></div></div>
-        <div class="status-row"><span>残り人数</span><strong id="aliveCount">4</strong></div>
+        <div class="status-row"><span>残り人数</span><strong id="aliveCount">8</strong></div>
+        <div id="cooldownRow" class="status-row" hidden><span>キルクール</span><strong id="killCooldown">準備完了</strong></div>
         <div id="objective" class="objective">任務開始を待っています</div>
       </section>
 

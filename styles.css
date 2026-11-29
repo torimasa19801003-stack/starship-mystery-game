@@ -215,7 +215,7 @@ canvas {
 .role-card p, .game-over p { margin: 8px 0 18px; }
 .role-card .primary { width: 180px; }
 
-.meeting { width: min(620px, calc(100% - 40px)); }
+.meeting { width: min(620px, calc(100% - 40px)); max-height: calc(100% - 40px); overflow-y: auto; }
 .meeting.hidden, .game-over.hidden { display: none; }
 .meeting-eyebrow, .game-over > p:first-child {
   font-size: 11px;
